@@ -219,7 +219,7 @@ private struct CustomMinuteInputSheet: View {
 
                     // Quick Stepper Chips for iPad Keyboard-less Convenience
                     HStack(spacing: 10) {
-                        ForEach([-10, -5, +5, +10, +30], id: \.self) { delta in
+                        ForEach([-10, -5, 5, 10, 30], id: \.self) { delta in
                             Button {
                                 AppTheme.lightImpact()
                                 let base = Int(textValue) ?? initialMinutes

@@ -102,12 +102,7 @@ final class BackgroundKeepAliveManager: NSObject, ObservableObject, CLLocationMa
         }
 
         guard let mgr = locationManager else { return }
-        let status: CLAuthorizationStatus
-        if #available(iOS 14.0, *) {
-            status = mgr.authorizationStatus
-        } else {
-            status = CLLocationManager.authorizationStatus()
-        }
+        let status = mgr.authorizationStatus
 
         switch status {
         case .notDetermined:

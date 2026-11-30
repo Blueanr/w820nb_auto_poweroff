@@ -44,3 +44,19 @@ targets:
       - sdk: UserNotifications.framework
       - sdk: UIKit.framework
       - sdk: SwiftUI.framework
+
+schemes:
+  W820NBPowerOff:
+    build:
+      targets:
+        W820NBPowerOff: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

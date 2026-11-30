@@ -12,8 +12,8 @@ typedef void (*MRMediaRemoteRegisterForNowPlayingNotificationsFn)(dispatch_queue
 typedef void (*MRMediaRemoteGetNowPlayingApplicationIsPlayingFn)(dispatch_queue_t queue, void (^block)(Boolean isPlaying));
 typedef void (*MRMediaRemoteGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^block)(CFDictionaryRef _Nullable info));
 
-// Informal ObjC interface matching BackBoardServices' BKSProcessAssertion selector signature for ARC safety
-@interface NSObject (BKSProcessAssertionPrivate)
+// Private protocol matching BackBoardServices' BKSProcessAssertion selector signature for ARC safety
+@protocol W820BKSAssertionProtocol <NSObject>
 - (instancetype)initWithPID:(pid_t)pid
                       flags:(unsigned int)flags
                      reason:(unsigned int)reason
@@ -29,7 +29,7 @@ typedef void (*MRMediaRemoteGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^
 @property (nonatomic, assign) MRMediaRemoteGetNowPlayingApplicationIsPlayingFn getIsPlayingFn;
 @property (nonatomic, assign) MRMediaRemoteGetNowPlayingInfoFn getInfoFn;
 @property (nonatomic, copy, nullable) MRPlaybackStateBlock updateHandler;
-@property (nonatomic, strong, nullable) id processAssertion;
+@property (nonatomic, strong, nullable) id<W820BKSAssertionProtocol> processAssertion;
 @property (nonatomic, assign, readwrite) BOOL hasActiveAssertion;
 @property (nonatomic, assign, readwrite) BOOL isMediaRemoteAvailable;
 @end
@@ -169,11 +169,12 @@ typedef void (*MRMediaRemoteGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^
     __weak typeof(self) weakSelf = self;
 
     @try {
-        id instance = [[assertionCls alloc] initWithPID:pid
-                                                  flags:flags
-                                                 reason:10000
-                                                   name:name
-                                            withHandler:^(BOOL valid) {
+        id<W820BKSAssertionProtocol> rawAlloc = (id<W820BKSAssertionProtocol>)[assertionCls alloc];
+        id<W820BKSAssertionProtocol> instance = [rawAlloc initWithPID:pid
+                                                                flags:flags
+                                                               reason:10000
+                                                                 name:name
+                                                          withHandler:^(BOOL valid) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) strongSelf = weakSelf;
                 if (!strongSelf) return;
@@ -211,11 +212,12 @@ typedef void (*MRMediaRemoteGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^
 
     __weak typeof(self) weakSelf = self;
     @try {
-        id fallbackInstance = [[assertionCls alloc] initWithPID:getpid()
-                                                          flags:0x05
-                                                         reason:5
-                                                           name:[name stringByAppendingString:@".bt"]
-                                                    withHandler:^(BOOL valid) {
+        id<W820BKSAssertionProtocol> rawAlloc = (id<W820BKSAssertionProtocol>)[assertionCls alloc];
+        id<W820BKSAssertionProtocol> fallbackInstance = [rawAlloc initWithPID:getpid()
+                                                                        flags:0x05
+                                                                       reason:5
+                                                                         name:[name stringByAppendingString:@".bt"]
+                                                                  withHandler:^(BOOL valid) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) strongSelf = weakSelf;
                 if (strongSelf) {

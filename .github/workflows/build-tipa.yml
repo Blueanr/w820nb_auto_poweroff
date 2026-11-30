@@ -24,6 +24,7 @@ jobs:
     env:
       APP_NAME: W820NBPowerOff
       SCHEME_NAME: W820NBPowerOff
+      HOMEBREW_NO_AUTO_UPDATE: "1"
 
     steps:
       - name: Checkout Repository
@@ -37,8 +38,9 @@ jobs:
       - name: Verify Plist Syntax & mEDIFIER Protocol Byte Vectors
         run: |
           plutil -lint Resources/Info.plist entitlements.plist
-          cat Sources/Protocol/EdifierProtocol.swift Tests/verify_protocol.swift > /tmp/protocol_check.swift
-          swift /tmp/protocol_check.swift
+          cp Tests/verify_protocol.swift /tmp/main.swift
+          swiftc Sources/Protocol/EdifierProtocol.swift /tmp/main.swift -o /tmp/protocol_check
+          /tmp/protocol_check
 
       - name: Install XcodeGen & ldid
         run: |
@@ -52,7 +54,7 @@ jobs:
       - name: Generate Xcode Project with XcodeGen
         run: |
           xcodegen generate
-          ls -la "${APP_NAME}.xcodeproj"
+          xcodebuild -list -project "${APP_NAME}.xcodeproj"
 
       - name: Compile Release iOS Binary (Deployment Target iOS 15.0, Unsigned)
         run: |
@@ -62,19 +64,22 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
+            -derivedDataPath "${GITHUB_WORKSPACE}/DerivedData" \
             ARCHS="arm64" \
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            SYMROOT="${GITHUB_WORKSPACE}/build"
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
 
       - name: Fakesign with TrollStore Entitlements (ldid) & Package .tipa / .ipa
         run: |
-          APP_BUNDLE="${GITHUB_WORKSPACE}/build/Release-iphoneos/${APP_NAME}.app"
+          APP_BUNDLE="${GITHUB_WORKSPACE}/DerivedData/Build/Products/Release-iphoneos/${APP_NAME}.app"
           if [ ! -d "${APP_BUNDLE}" ]; then
-            echo "Error: Compiled .app bundle not found at ${APP_BUNDLE}"
+            APP_BUNDLE=$(find "${GITHUB_WORKSPACE}/DerivedData" -name "${APP_NAME}.app" -type d | head -n 1)
+          fi
+          if [ -z "${APP_BUNDLE}" ] || [ ! -d "${APP_BUNDLE}" ]; then
+            echo "Error: Compiled .app bundle not found in DerivedData"
             exit 1
           fi
 
