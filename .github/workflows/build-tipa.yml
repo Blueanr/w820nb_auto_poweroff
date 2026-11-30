@@ -78,6 +78,8 @@ jobs:
             -derivedDataPath "${GITHUB_WORKSPACE}/DerivedData" \
             ARCHS="arm64" \
             ONLY_ACTIVE_ARCH=NO \
+            GENERATE_INFOPLIST_FILE=NO \
+            INFOPLIST_FILE="Resources/Info.plist" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -87,16 +89,34 @@ jobs:
         run: |
           APP_BUNDLE="${GITHUB_WORKSPACE}/DerivedData/Build/Products/Release-iphoneos/${APP_NAME}.app"
           if [ ! -d "${APP_BUNDLE}" ]; then
-            APP_BUNDLE=$(find "${GITHUB_WORKSPACE}/DerivedData" -name "${APP_NAME}.app" -type d | head -n 1)
+            APP_BUNDLE=$(find "${GITHUB_WORKSPACE}/DerivedData/Build/Products" -name "${APP_NAME}.app" -type d | head -n 1)
           fi
           if [ -z "${APP_BUNDLE}" ] || [ ! -d "${APP_BUNDLE}" ]; then
-            echo "Error: Compiled .app bundle not found in DerivedData" | tee -a /tmp/ci-build.log
+            echo "Error: Compiled .app bundle not found in DerivedData/Build/Products" | tee -a /tmp/ci-build.log
             exit 1
           fi
 
           rm -rf Payload dist
           mkdir -p Payload dist
-          cp -R "${APP_BUNDLE}" Payload/
+          cp -RL "${APP_BUNDLE}" Payload/
+          ls -la "Payload/${APP_NAME}.app" 2>&1 | tee -a /tmp/ci-build.log
+
+          # Fallback safeguard: if Xcode skipped ProcessInfoPlistFile under CODE_SIGNING_ALLOWED=NO, compile Info.plist explicitly
+          if [ ! -f "Payload/${APP_NAME}.app/Info.plist" ]; then
+            echo "ProcessInfoPlistFile was skipped; compiling Info.plist explicitly into bundle..." | tee -a /tmp/ci-build.log
+            sed -e "s/\$(EXECUTABLE_NAME)/${APP_NAME}/g" \
+                -e "s/\$(PRODUCT_BUNDLE_IDENTIFIER)/com.blueanr.w820nbpoweroff/g" \
+                -e "s/\$(PRODUCT_NAME)/${APP_NAME}/g" \
+                -e "s/\$(MARKETING_VERSION)/1.0.1/g" \
+                -e "s/\$(CURRENT_PROJECT_VERSION)/2/g" \
+                Resources/Info.plist > "Payload/${APP_NAME}.app/Info.plist"
+            /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string 15.0" "Payload/${APP_NAME}.app/Info.plist" || true
+            /usr/libexec/PlistBuddy -c "Add :DTPlatformName string iphoneos" "Payload/${APP_NAME}.app/Info.plist" || true
+            /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily array" "Payload/${APP_NAME}.app/Info.plist" || true
+            /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily:0 integer 1" "Payload/${APP_NAME}.app/Info.plist" || true
+            /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily:1 integer 2" "Payload/${APP_NAME}.app/Info.plist" || true
+            plutil -convert binary1 "Payload/${APP_NAME}.app/Info.plist"
+          fi
 
           codesign --remove-signature "Payload/${APP_NAME}.app/${APP_NAME}" || true
 
@@ -111,9 +131,26 @@ jobs:
           echo "=== Verified Injected Entitlements ===" | tee -a /tmp/ci-build.log
           ldid -e "Payload/${APP_NAME}.app/${APP_NAME}" 2>&1 | tee -a /tmp/ci-build.log
 
-          zip -9 -qry "dist/${APP_NAME}.ipa" Payload
+          # Create standard ZIP archive WITHOUT -y (dereference all files for TrollStore compatibility)
+          zip -9 -qr "dist/${APP_NAME}.ipa" Payload
           cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}.tipa"
+          cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}-v1.0.1.tipa"
           ls -lh dist/ 2>&1 | tee -a /tmp/ci-build.log
+
+          echo "=== Strict TrollStore Archive Structure Verification ===" | tee -a /tmp/ci-build.log
+          VERIFY_DIR=$(mktemp -d)
+          unzip -q "dist/${APP_NAME}.tipa" -d "${VERIFY_DIR}"
+          test -f "${VERIFY_DIR}/Payload/${APP_NAME}.app/Info.plist"
+          test -f "${VERIFY_DIR}/Payload/${APP_NAME}.app/${APP_NAME}"
+          plutil -lint "${VERIFY_DIR}/Payload/${APP_NAME}.app/Info.plist" 2>&1 | tee -a /tmp/ci-build.log
+          plutil -p "${VERIFY_DIR}/Payload/${APP_NAME}.app/Info.plist" 2>&1 | tee -a /tmp/ci-build.log
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${VERIFY_DIR}/Payload/${APP_NAME}.app/Info.plist")
+          EXEC_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "${VERIFY_DIR}/Payload/${APP_NAME}.app/Info.plist")
+          if [ "${BUNDLE_ID}" != "com.blueanr.w820nbpoweroff" ] || [ "${EXEC_NAME}" != "${APP_NAME}" ]; then
+            echo "ERROR: Invalid Info.plist resolved fields: BUNDLE_ID=${BUNDLE_ID}, EXEC_NAME=${EXEC_NAME}" | tee -a /tmp/ci-build.log
+            exit 1
+          fi
+          rm -rf "${VERIFY_DIR}"
 
       - name: Upload Build Failure Diagnostics (Only on Failure)
         if: failure()
@@ -132,8 +169,9 @@ jobs:
       - name: Upload TrollStore TIPA & IPA Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: W820NBPowerOff-TrollStore
+          name: W820NBPowerOff-TrollStore-v1.0.1
           path: |
+            dist/W820NBPowerOff-v1.0.1.tipa
             dist/W820NBPowerOff.tipa
             dist/W820NBPowerOff.ipa
           if-no-files-found: error
@@ -161,6 +199,7 @@ jobs:
           prerelease: false
           make_latest: true
           files: |
+            dist/W820NBPowerOff-v1.0.1.tipa
             dist/W820NBPowerOff.tipa
             dist/W820NBPowerOff.ipa
 

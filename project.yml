@@ -25,14 +25,49 @@ targets:
     sources:
       - path: Sources
       - path: Resources/Assets.xcassets
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: zh_CN
+        CFBundleDisplayName: "W820NB 智眠"
+        CFBundleExecutable: "$(EXECUTABLE_NAME)"
+        CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: "$(PRODUCT_NAME)"
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        NSBluetoothAlwaysUsageDescription: "需要蓝牙权限以通过 BLE 连接漫步者 W820NB 耳机并下发自动关机指令。"
+        NSBluetoothPeripheralUsageDescription: "需要蓝牙权限以连接漫步者 W820NB 耳机控制服务。"
+        NSLocationAlwaysAndWhenInUseUsageDescription: "可选用于超低功耗后台保活锚点，确保 iPad 息屏后无音频计时不被系统挂起。"
+        NSLocationWhenInUseUsageDescription: "可选用于超低功耗后台保活锚点，确保无音频计时稳定运行。"
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIBackgroundModes:
+          - bluetooth-central
+          - location
+          - fetch
+          - processing
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Resources/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.blueanr.w820nbpoweroff
         PRODUCT_NAME: W820NBPowerOff
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "2"
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge/W820NBPowerOff-Bridging-Header.h
         HEADER_SEARCH_PATHS:
           - "$(inherited)"
