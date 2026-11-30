@@ -69,7 +69,7 @@ jobs:
           plutil -lint Resources/Info.plist 2>&1 | tee -a /tmp/ci-build.log
           xcodebuild -list -project "${APP_NAME}.xcodeproj" 2>&1 | tee -a /tmp/ci-build.log
 
-          xcodebuild clean build \
+          xcodebuild build \
             -project "${APP_NAME}.xcodeproj" \
             -scheme "${SCHEME_NAME}" \
             -configuration Release \
@@ -78,15 +78,17 @@ jobs:
             -derivedDataPath "${GITHUB_WORKSPACE}/DerivedData" \
             ARCHS="arm64" \
             ONLY_ACTIVE_ARCH=NO \
-            GENERATE_INFOPLIST_FILE=NO \
-            INFOPLIST_FILE="Resources/Info.plist" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES 2>&1 | tee -a /tmp/ci-build.log
+            CODE_SIGN_IDENTITY="" 2>&1 | tee -a /tmp/ci-build.log
 
       - name: Fakesign with TrollStore Entitlements (ldid) & Package .tipa / .ipa
         run: |
+          echo "=== DerivedData Products Tree ===" | tee -a /tmp/ci-build.log
+          find "${GITHUB_WORKSPACE}/DerivedData/Build/Products" -maxdepth 4 2>&1 | tee -a /tmp/ci-build.log || true
           APP_BUNDLE="${GITHUB_WORKSPACE}/DerivedData/Build/Products/Release-iphoneos/${APP_NAME}.app"
           if [ ! -d "${APP_BUNDLE}" ]; then
             APP_BUNDLE=$(find "${GITHUB_WORKSPACE}/DerivedData/Build/Products" -name "${APP_NAME}.app" -type d | head -n 1)
@@ -134,7 +136,7 @@ jobs:
           # Create standard ZIP archive WITHOUT -y (dereference all files for TrollStore compatibility)
           zip -9 -qr "dist/${APP_NAME}.ipa" Payload
           cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}.tipa"
-          cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}-v1.0.1.tipa"
+          cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}-v1.0.2.tipa"
           ls -lh dist/ 2>&1 | tee -a /tmp/ci-build.log
 
           echo "=== Strict TrollStore Archive Structure Verification ===" | tee -a /tmp/ci-build.log
@@ -155,23 +157,25 @@ jobs:
       - name: Upload Build Failure Diagnostics (Only on Failure)
         if: failure()
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TMP_DIAG=$(mktemp -d)
-          tail -n 350 /tmp/ci-build.log > "${TMP_DIAG}/ci-build.log"
+          tail -n 450 /tmp/ci-build.log > "${TMP_DIAG}/ci-build.log"
           cd "${TMP_DIAG}"
           git init -b ci-debug-log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ci-build.log
           git commit -m "ci: diagnostic log for ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-debug-log
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-debug-log
 
       - name: Upload TrollStore TIPA & IPA Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: W820NBPowerOff-TrollStore-v1.0.1
+          name: W820NBPowerOff-TrollStore-v1.0.2
           path: |
-            dist/W820NBPowerOff-v1.0.1.tipa
+            dist/W820NBPowerOff-v1.0.2.tipa
             dist/W820NBPowerOff.tipa
             dist/W820NBPowerOff.ipa
           if-no-files-found: error
@@ -179,10 +183,12 @@ jobs:
       - name: Clean Diagnostic Branch & Tag Latest Build
         if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" --delete ci-debug-log || true
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" --delete ci-debug-log || true
           git tag -f latest "${GITHUB_SHA}"
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/tags/latest
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/tags/latest
 
       - name: Publish Rolling Latest Release for Direct iPad Safari -> TrollStore Install
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
@@ -199,7 +205,7 @@ jobs:
           prerelease: false
           make_latest: true
           files: |
-            dist/W820NBPowerOff-v1.0.1.tipa
+            dist/W820NBPowerOff-v1.0.2.tipa
             dist/W820NBPowerOff.tipa
             dist/W820NBPowerOff.ipa
 
