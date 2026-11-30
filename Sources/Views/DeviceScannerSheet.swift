@@ -29,10 +29,10 @@ struct DeviceScannerSheet: View {
                 VStack(spacing: 16) {
                     Picker("功能页", selection: $selectedTab) {
                         Text("BLE 耳机配对").tag(0)
-                        Text("mEDIFIER 协议终端").tag(1)
+                        Text("mEDIFIER 终端").tag(1)
                     }
                     .pickerStyle(SegmentedPickerStyle())
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16)
                     .padding(.top, 12)
 
                     if selectedTab == 0 {
@@ -129,12 +129,14 @@ struct DeviceScannerSheet: View {
                 }
 
                 // Filter Toggle
-                HStack {
-                    Text("附近发现的 BLE 设备 (\(ble.discoveredDevices.count))")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                HStack(spacing: 8) {
+                    Text("附近 BLE 设备 (\(ble.discoveredDevices.count))")
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
                         .foregroundColor(AppTheme.textPrimary)
-                    Spacer()
-                    Toggle("显示非漫步者设备", isOn: Binding(
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 4)
+                    Toggle("显示全部", isOn: Binding(
                         get: { showAllBLEDevices },
                         set: { val in
                             showAllBLEDevices = val
@@ -182,28 +184,31 @@ struct DeviceScannerSheet: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         HStack(spacing: 6) {
                                             Text(item.name)
-                                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                                .font(.system(size: 14.5, weight: .bold, design: .rounded))
                                                 .foregroundColor(AppTheme.textPrimary)
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.8)
                                             if item.isEdifierCandidate {
-                                                Text("漫步者协议匹配")
+                                                Text("漫步者")
                                                     .font(.system(size: 10, weight: .bold))
                                                     .foregroundColor(AppTheme.emeraldAccent)
                                                     .padding(.horizontal, 6)
                                                     .padding(.vertical, 2)
                                                     .background(Capsule().fill(AppTheme.emeraldAccent.opacity(0.15)))
+                                                    .fixedSize()
                                             }
                                         }
                                         Text("RSSI \(item.rssi) dBm · \(item.id.uuidString.prefix(8))...")
                                             .font(.system(size: 11, design: .monospaced))
                                             .foregroundColor(AppTheme.textSecondary)
+                                            .lineLimit(1)
                                     }
-
-                                    Spacer()
+                                    .frame(maxWidth: .infinity, alignment: .leading)
 
                                     Text("连接")
                                         .font(.system(size: 13, weight: .bold, design: .rounded))
                                         .foregroundColor(.white)
-                                        .padding(.horizontal, 14)
+                                        .padding(.horizontal, 13)
                                         .padding(.vertical, 7)
                                         .background(
                                             Capsule().fill(
@@ -214,6 +219,7 @@ struct DeviceScannerSheet: View {
                                                 )
                                             )
                                         )
+                                        .fixedSize()
                                 }
                             }
                         }
@@ -221,7 +227,7 @@ struct DeviceScannerSheet: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(16)
         }
     }
 
@@ -262,8 +268,8 @@ struct DeviceScannerSheet: View {
                         .buttonStyle(PlainButtonStyle())
                     }
 
-                    HStack {
-                        Toggle("原始帧直发（不自动包裹协议头与校验）", isOn: $sendAsRawFrame)
+                    HStack(spacing: 8) {
+                        Toggle("原始帧直发", isOn: $sendAsRawFrame)
                             .font(.system(size: 12))
                             .foregroundColor(AppTheme.textSecondary)
                             .toggleStyle(SwitchToggleStyle(tint: AppTheme.amberAccent))
@@ -275,6 +281,7 @@ struct DeviceScannerSheet: View {
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(AppTheme.coralAccent)
+                        .fixedSize()
                     }
                 }
             }

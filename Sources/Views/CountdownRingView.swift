@@ -7,6 +7,7 @@ import SwiftUI
 
 struct CountdownRingView: View {
     @ObservedObject var controller: AutoPowerOffController
+    var isCompact: Bool = false
     @State private var pulseAnimation = false
     @State private var showImmediatePowerOffConfirm = false
 
@@ -15,19 +16,32 @@ struct CountdownRingView: View {
     }
 
     var body: some View {
-        StudioGlassCard(padding: 24, cornerRadius: 28, highlightColor: colors.0) {
-            VStack(spacing: 22) {
+        let ringDiameter: CGFloat = isCompact ? 176 : 204
+        let glowDiameter: CGFloat = isCompact ? 216 : 260
+        let tickOffset: CGFloat = isCompact ? -96 : -112
+        let ringStroke: CGFloat = isCompact ? 12 : 14
+
+        StudioGlassCard(
+            padding: isCompact ? 16 : 24,
+            cornerRadius: isCompact ? 22 : 28,
+            highlightColor: colors.0
+        ) {
+            VStack(spacing: isCompact ? 16 : 22) {
                 // Header Row: Auto Power-Off Master Switch
-                HStack {
+                HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("无音频自动关机守护")
-                            .font(.system(size: 19, weight: .bold, design: .rounded))
+                            .font(.system(size: isCompact ? 17 : 19, weight: .bold, design: .rounded))
                             .foregroundColor(AppTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Text(phaseSubtitle)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: isCompact ? 12 : 13, weight: .medium))
                             .foregroundColor(AppTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
                     Toggle("", isOn: Binding(
                         get: { controller.isAutoPowerOffEnabled },
                         set: { newValue in
@@ -37,6 +51,7 @@ struct CountdownRingView: View {
                     ))
                     .labelsHidden()
                     .toggleStyle(SwitchToggleStyle(tint: colors.0))
+                    .fixedSize()
                 }
 
                 // Precision Circular Dial
@@ -47,25 +62,25 @@ struct CountdownRingView: View {
                             RadialGradient(
                                 colors: [colors.0.opacity(pulseAnimation ? 0.22 : 0.10), Color.clear],
                                 center: .center,
-                                startRadius: 20,
-                                endRadius: 135
+                                startRadius: 16,
+                                endRadius: glowDiameter * 0.52
                             )
                         )
-                        .frame(width: 260, height: 260)
+                        .frame(width: glowDiameter, height: glowDiameter)
 
                     // Subtle tick marks ring
                     ForEach(0..<36, id: \.self) { idx in
                         Rectangle()
                             .fill(Color.white.opacity(idx % 3 == 0 ? 0.16 : 0.06))
-                            .frame(width: idx % 3 == 0 ? 2 : 1, height: idx % 3 == 0 ? 9 : 5)
-                            .offset(y: -112)
+                            .frame(width: idx % 3 == 0 ? 2 : 1, height: idx % 3 == 0 ? 8 : 4)
+                            .offset(y: tickOffset)
                             .rotationEffect(.degrees(Double(idx) * 10))
                     }
 
                     // Track Circle
                     Circle()
-                        .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                        .frame(width: 204, height: 204)
+                        .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: ringStroke, lineCap: .round))
+                        .frame(width: ringDiameter, height: ringDiameter)
 
                     // Active Progress Arc
                     Circle()
@@ -75,15 +90,15 @@ struct CountdownRingView: View {
                                 gradient: Gradient(colors: [colors.1, colors.0, colors.1]),
                                 center: .center
                             ),
-                            style: StrokeStyle(lineWidth: 14, lineCap: .round)
+                            style: StrokeStyle(lineWidth: ringStroke, lineCap: .round)
                         )
-                        .frame(width: 204, height: 204)
+                        .frame(width: ringDiameter, height: ringDiameter)
                         .rotationEffect(.degrees(-90))
                         .shadow(color: colors.0.opacity(0.45), radius: 10, x: 0, y: 0)
                         .animation(.easeInOut(duration: 0.45), value: controller.countdownProgress)
 
                     // Center Readout
-                    VStack(spacing: 6) {
+                    VStack(spacing: isCompact ? 4 : 6) {
                         StatusPillBadge(
                             icon: phaseIcon,
                             text: phaseBadgeTitle,
@@ -91,45 +106,47 @@ struct CountdownRingView: View {
                         )
 
                         Text(centerPrimaryText)
-                            .font(.system(size: 42, weight: .bold, design: .rounded))
+                            .font(.system(size: isCompact ? 35 : 42, weight: .bold, design: .rounded))
                             .foregroundColor(AppTheme.textPrimary)
                             .minimumScaleFactor(0.7)
                             .lineLimit(1)
 
                         if let fireTime = controller.estimatedShutdownTimeText {
                             Text("预计 \(fireTime) 关机")
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                                 .foregroundColor(colors.0.opacity(0.95))
                         } else if let mediaInfo = controller.audioMonitor.nowPlayingSummary {
                             Text(mediaInfo)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.system(size: 11.5, weight: .medium))
                                 .foregroundColor(AppTheme.emeraldAccent)
                                 .lineLimit(1)
-                                .frame(maxWidth: 156)
+                                .frame(maxWidth: isCompact ? 132 : 156)
                         } else {
                             Text("设定阈值 \(controller.timeoutMinutes) 分钟")
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                .font(.system(size: 11.5, weight: .medium, design: .rounded))
                                 .foregroundColor(AppTheme.textMuted)
                         }
                     }
                 }
-                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
 
                 // Quick Action Bar
-                HStack(spacing: 12) {
+                HStack(spacing: isCompact ? 10 : 12) {
                     Button {
                         AppTheme.lightImpact()
                         controller.resetIdleTimerManually()
                     } label: {
-                        HStack(spacing: 7) {
+                        HStack(spacing: 6) {
                             Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                             Text("重置计时")
-                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .font(.system(size: isCompact ? 13 : 14, weight: .semibold, design: .rounded))
+                                .lineLimit(1)
                         }
                         .foregroundColor(AppTheme.textPrimary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
+                        .padding(.vertical, isCompact ? 11 : 13)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(AppTheme.cardElevated)
@@ -147,15 +164,16 @@ struct CountdownRingView: View {
                         AppTheme.warningHaptic()
                         showImmediatePowerOffConfirm = true
                     } label: {
-                        HStack(spacing: 7) {
+                        HStack(spacing: 6) {
                             Image(systemName: "power")
-                                .font(.system(size: 14, weight: .bold))
+                                .font(.system(size: 13, weight: .bold))
                             Text("立即关机")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .font(.system(size: isCompact ? 13 : 14, weight: .bold, design: .rounded))
+                                .lineLimit(1)
                         }
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
+                        .padding(.vertical, isCompact ? 11 : 13)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(

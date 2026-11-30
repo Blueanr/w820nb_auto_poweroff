@@ -7,28 +7,31 @@ import SwiftUI
 
 struct TimerConfigCard: View {
     @ObservedObject var controller: AutoPowerOffController
+    var isCompact: Bool = false
     @State private var showCustomMinuteSheet = false
     @State private var customMinuteInput: String = ""
 
-    private let gridColumns = [
-        GridItem(.adaptive(minimum: 76, maximum: 120), spacing: 10)
-    ]
+    private var gridColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: isCompact ? 72 : 80, maximum: 130), spacing: isCompact ? 8 : 10)]
+    }
 
     var body: some View {
-        StudioGlassCard(padding: 20, cornerRadius: 24) {
-            VStack(alignment: .leading, spacing: 18) {
+        StudioGlassCard(padding: isCompact ? 16 : 20, cornerRadius: isCompact ? 20 : 24) {
+            VStack(alignment: .leading, spacing: isCompact ? 14 : 18) {
                 // Header + Custom Value Trigger
-                HStack {
-                    HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         Image(systemName: "timer")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: isCompact ? 15 : 16, weight: .bold))
                             .foregroundColor(AppTheme.cyanAccent)
-                        Text("自定义无音频关机时长")
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
+                        Text(isCompact ? "无音频关机时长" : "自定义无音频关机时长")
+                            .font(.system(size: isCompact ? 15.5 : 17, weight: .bold, design: .rounded))
                             .foregroundColor(AppTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 4)
 
                     Button {
                         AppTheme.lightImpact()
@@ -37,12 +40,13 @@ struct TimerConfigCard: View {
                     } label: {
                         HStack(spacing: 4) {
                             Text("\(controller.timeoutMinutes) 分钟")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .font(.system(size: isCompact ? 13 : 14, weight: .bold, design: .rounded))
+                                .lineLimit(1)
                             Image(systemName: "pencil")
                                 .font(.system(size: 11, weight: .bold))
                         }
                         .foregroundColor(AppTheme.cyanAccent)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, isCompact ? 10 : 12)
                         .padding(.vertical, 6)
                         .background(
                             Capsule(style: .continuous)
@@ -50,10 +54,11 @@ struct TimerConfigCard: View {
                         )
                     }
                     .buttonStyle(PlainButtonStyle())
+                    .fixedSize()
                 }
 
                 // Quick Preset Grid
-                LazyVGrid(columns: gridColumns, spacing: 10) {
+                LazyVGrid(columns: gridColumns, spacing: isCompact ? 8 : 10) {
                     ForEach(AutoPowerOffController.presetMinuteOptions, id: \.self) { mins in
                         let isSelected = (controller.timeoutMinutes == mins)
                         Button {
@@ -61,10 +66,11 @@ struct TimerConfigCard: View {
                             controller.timeoutMinutes = mins
                         } label: {
                             Text(mins >= 60 && mins % 60 == 0 ? "\(mins / 60) 小时" : "\(mins) 分钟")
-                                .font(.system(size: 13, weight: isSelected ? .bold : .semibold, design: .rounded))
+                                .font(.system(size: isCompact ? 12.5 : 13, weight: isSelected ? .bold : .semibold, design: .rounded))
                                 .foregroundColor(isSelected ? .white : AppTheme.textSecondary)
+                                .lineLimit(1)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
+                                .padding(.vertical, isCompact ? 9 : 10)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .fill(
@@ -94,8 +100,8 @@ struct TimerConfigCard: View {
                 }
 
                 // Precision Slider + +/-1 Minute Stepper
-                VStack(spacing: 10) {
-                    HStack(spacing: 12) {
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         Button {
                             AppTheme.lightImpact()
                             if controller.timeoutMinutes > 1 {
@@ -103,9 +109,9 @@ struct TimerConfigCard: View {
                             }
                         } label: {
                             Image(systemName: "minus")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(AppTheme.textPrimary)
-                                .frame(width: 34, height: 34)
+                                .frame(width: 32, height: 32)
                                 .background(Circle().fill(Color.white.opacity(0.08)))
                         }
                         .buttonStyle(PlainButtonStyle())
@@ -127,20 +133,22 @@ struct TimerConfigCard: View {
                             }
                         } label: {
                             Image(systemName: "plus")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(AppTheme.textPrimary)
-                                .frame(width: 34, height: 34)
+                                .frame(width: 32, height: 32)
                                 .background(Circle().fill(Color.white.opacity(0.08)))
                         }
                         .buttonStyle(PlainButtonStyle())
                     }
 
                     HStack {
-                        Text("1 分钟")
+                        Text("1m")
                         Spacer()
-                        Text("拖动滑块微调（点击右上角可输入最高 720 分钟）")
+                        Text(isCompact ? "点击右上角可输入最高 720 分钟" : "拖动滑块微调（点击右上角可输入最高 720 分钟）")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                         Spacer()
-                        Text("180 分钟")
+                        Text("180m")
                     }
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundColor(AppTheme.textMuted)
@@ -183,25 +191,25 @@ private struct CustomMinuteInputSheet: View {
                 )
                 .ignoresSafeArea()
 
-                VStack(spacing: 24) {
+                VStack(spacing: 22) {
                     VStack(spacing: 8) {
                         Text("输入精确自动关机分钟数")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .font(.system(size: 19, weight: .bold, design: .rounded))
                             .foregroundColor(AppTheme.textPrimary)
                         Text("支持设置 1 至 720 分钟（最长 12 小时）无音频输出后自动关机")
                             .font(.system(size: 13))
                             .foregroundColor(AppTheme.textSecondary)
                             .multilineTextAlignment(.center)
                     }
-                    .padding(.top, 16)
+                    .padding(.top, 12)
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         TextField("例如 25", text: $textValue)
                             .keyboardType(.numberPad)
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
                             .foregroundColor(AppTheme.cyanAccent)
                             .multilineTextAlignment(.center)
-                            .padding(.vertical, 16)
+                            .padding(.vertical, 14)
                             .background(
                                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     .fill(Color.white.opacity(0.07))
@@ -212,13 +220,14 @@ private struct CustomMinuteInputSheet: View {
                             )
 
                         Text("分钟")
-                            .font(.system(size: 18, weight: .semibold, design: .rounded))
+                            .font(.system(size: 17, weight: .semibold, design: .rounded))
                             .foregroundColor(AppTheme.textSecondary)
+                            .fixedSize()
                     }
-                    .frame(maxWidth: 280)
+                    .frame(maxWidth: 260)
 
-                    // Quick Stepper Chips for iPad Keyboard-less Convenience
-                    HStack(spacing: 10) {
+                    // Quick Stepper Chips sized safely for 320pt Slide Over sheets
+                    HStack(spacing: 6) {
                         ForEach([-10, -5, 5, 10, 30], id: \.self) { delta in
                             Button {
                                 AppTheme.lightImpact()
@@ -227,9 +236,10 @@ private struct CustomMinuteInputSheet: View {
                                 textValue = "\(updated)"
                             } label: {
                                 Text(delta > 0 ? "+\(delta)m" : "\(delta)m")
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                                     .foregroundColor(AppTheme.textPrimary)
-                                    .padding(.horizontal, 13)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity)
                                     .padding(.vertical, 9)
                                     .background(
                                         Capsule().fill(Color.white.opacity(0.09))
@@ -238,6 +248,7 @@ private struct CustomMinuteInputSheet: View {
                             .buttonStyle(PlainButtonStyle())
                         }
                     }
+                    .frame(maxWidth: 320)
 
                     Button {
                         if let valid = parsedMinutes {
@@ -269,7 +280,7 @@ private struct CustomMinuteInputSheet: View {
 
                     Spacer()
                 }
-                .padding(24)
+                .padding(18)
             }
             .navigationBarTitle("自定义时长", displayMode: .inline)
             .navigationBarItems(trailing: Button("关闭") {

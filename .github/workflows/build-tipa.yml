@@ -138,7 +138,7 @@ jobs:
           # Create standard ZIP archive WITHOUT -y (dereference all files for TrollStore compatibility)
           zip -9 -qr "dist/${APP_NAME}.ipa" Payload
           cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}.tipa"
-          cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}-v1.0.2.tipa"
+          cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}-v1.0.3.tipa"
           ls -lh dist/ 2>&1 | tee -a /tmp/ci-build.log
 
           echo "=== Strict TrollStore Archive Structure Verification ===" | tee -a /tmp/ci-build.log
@@ -175,9 +175,9 @@ jobs:
       - name: Upload TrollStore TIPA & IPA Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: W820NBPowerOff-TrollStore-v1.0.2
+          name: W820NBPowerOff-TrollStore-v1.0.3
           path: |
-            dist/W820NBPowerOff-v1.0.2.tipa
+            dist/W820NBPowerOff-v1.0.3.tipa
             dist/W820NBPowerOff.tipa
             dist/W820NBPowerOff.ipa
           if-no-files-found: error
@@ -207,7 +207,7 @@ jobs:
           prerelease: false
           make_latest: true
           files: |
-            dist/W820NBPowerOff-v1.0.2.tipa
+            dist/W820NBPowerOff-v1.0.3.tipa
             dist/W820NBPowerOff.tipa
             dist/W820NBPowerOff.ipa
 
