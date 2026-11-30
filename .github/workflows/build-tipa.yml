@@ -25,39 +25,50 @@ jobs:
       APP_NAME: W820NBPowerOff
       SCHEME_NAME: W820NBPowerOff
       HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode & Print Environment
+      - name: Select Xcode & Verify Protocol Vectors
         run: |
-          xcodebuild -version
-          swift --version
-
-      - name: Verify Plist Syntax & mEDIFIER Protocol Byte Vectors
-        run: |
-          plutil -lint Resources/Info.plist entitlements.plist
+          xcodebuild -version 2>&1 | tee -a /tmp/ci-build.log
+          swift --version 2>&1 | tee -a /tmp/ci-build.log
+          plutil -lint Resources/Info.plist entitlements.plist 2>&1 | tee -a /tmp/ci-build.log
           cp Tests/verify_protocol.swift /tmp/main.swift
-          swiftc Sources/Protocol/EdifierProtocol.swift /tmp/main.swift -o /tmp/protocol_check
-          /tmp/protocol_check
+          swiftc Sources/Protocol/EdifierProtocol.swift /tmp/main.swift -o /tmp/protocol_check 2>&1 | tee -a /tmp/ci-build.log
+          /tmp/protocol_check 2>&1 | tee -a /tmp/ci-build.log
 
-      - name: Install XcodeGen & ldid
+      - name: Install XcodeGen & Procursus ldid
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
+            brew install xcodegen 2>&1 | tee -a /tmp/ci-build.log
           fi
+
           if ! command -v ldid >/dev/null 2>&1; then
-            brew install ldid
+            if ! brew install ldid-procursus 2>&1 | tee -a /tmp/ci-build.log; then
+              echo "Falling back to direct ProcursusTeam/ldid prebuilt binary..." | tee -a /tmp/ci-build.log
+              ARCH_NAME=$(uname -m)
+              if [ "${ARCH_NAME}" = "arm64" ]; then
+                LDID_ASSET="ldid_macos_arm64"
+              else
+                LDID_ASSET="ldid_macos_x86_64"
+              fi
+              curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/latest/download/${LDID_ASSET}" -o /tmp/ldid 2>&1 | tee -a /tmp/ci-build.log
+              sudo install -m 755 /tmp/ldid /usr/local/bin/ldid 2>&1 | tee -a /tmp/ci-build.log
+            fi
           fi
 
-      - name: Generate Xcode Project with XcodeGen
-        run: |
-          xcodegen generate
-          xcodebuild -list -project "${APP_NAME}.xcodeproj"
+          which xcodegen 2>&1 | tee -a /tmp/ci-build.log
+          which ldid 2>&1 | tee -a /tmp/ci-build.log
 
-      - name: Compile Release iOS Binary (Deployment Target iOS 15.0, Unsigned)
+      - name: Generate Xcode Project & Compile Unsigned iOS Binary
         run: |
+          xcodegen generate 2>&1 | tee -a /tmp/ci-build.log
+          plutil -lint Resources/Info.plist 2>&1 | tee -a /tmp/ci-build.log
+          xcodebuild -list -project "${APP_NAME}.xcodeproj" 2>&1 | tee -a /tmp/ci-build.log
+
           xcodebuild clean build \
             -project "${APP_NAME}.xcodeproj" \
             -scheme "${SCHEME_NAME}" \
@@ -70,7 +81,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES
+            AD_HOC_CODE_SIGNING_ALLOWED=YES 2>&1 | tee -a /tmp/ci-build.log
 
       - name: Fakesign with TrollStore Entitlements (ldid) & Package .tipa / .ipa
         run: |
@@ -79,7 +90,7 @@ jobs:
             APP_BUNDLE=$(find "${GITHUB_WORKSPACE}/DerivedData" -name "${APP_NAME}.app" -type d | head -n 1)
           fi
           if [ -z "${APP_BUNDLE}" ] || [ ! -d "${APP_BUNDLE}" ]; then
-            echo "Error: Compiled .app bundle not found in DerivedData"
+            echo "Error: Compiled .app bundle not found in DerivedData" | tee -a /tmp/ci-build.log
             exit 1
           fi
 
@@ -87,23 +98,36 @@ jobs:
           mkdir -p Payload dist
           cp -R "${APP_BUNDLE}" Payload/
 
-          # Strip any ad-hoc code signature before injecting custom TrollStore entitlements via ldid
           codesign --remove-signature "Payload/${APP_NAME}.app/${APP_NAME}" || true
 
           if [ -d "Payload/${APP_NAME}.app/Frameworks" ]; then
             find "Payload/${APP_NAME}.app/Frameworks" -type f \( -name "*.dylib" -o -perm +111 \) | while read -r bin; do
               codesign --remove-signature "$bin" || true
-              ldid -S "$bin"
+              ldid -S "$bin" 2>&1 | tee -a /tmp/ci-build.log
             done
           fi
 
-          ldid -Sentitlements.plist "Payload/${APP_NAME}.app/${APP_NAME}"
-          echo "=== Verified Injected Entitlements ==="
-          ldid -e "Payload/${APP_NAME}.app/${APP_NAME}"
+          ldid -Sentitlements.plist "Payload/${APP_NAME}.app/${APP_NAME}" 2>&1 | tee -a /tmp/ci-build.log
+          echo "=== Verified Injected Entitlements ===" | tee -a /tmp/ci-build.log
+          ldid -e "Payload/${APP_NAME}.app/${APP_NAME}" 2>&1 | tee -a /tmp/ci-build.log
 
           zip -9 -qry "dist/${APP_NAME}.ipa" Payload
           cp "dist/${APP_NAME}.ipa" "dist/${APP_NAME}.tipa"
-          ls -lh dist/
+          ls -lh dist/ 2>&1 | tee -a /tmp/ci-build.log
+
+      - name: Upload Build Failure Diagnostics (Only on Failure)
+        if: failure()
+        continue-on-error: true
+        run: |
+          TMP_DIAG=$(mktemp -d)
+          tail -n 350 /tmp/ci-build.log > "${TMP_DIAG}/ci-build.log"
+          cd "${TMP_DIAG}"
+          git init -b ci-debug-log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-build.log
+          git commit -m "ci: diagnostic log for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-debug-log
 
       - name: Upload TrollStore TIPA & IPA Artifacts
         uses: actions/upload-artifact@v4
@@ -113,6 +137,14 @@ jobs:
             dist/W820NBPowerOff.tipa
             dist/W820NBPowerOff.ipa
           if-no-files-found: error
+
+      - name: Clean Diagnostic Branch & Tag Latest Build
+        if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        continue-on-error: true
+        run: |
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" --delete ci-debug-log || true
+          git tag -f latest "${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/tags/latest
 
       - name: Publish Rolling Latest Release for Direct iPad Safari -> TrollStore Install
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
