@@ -65,6 +65,7 @@ jobs:
 
       - name: Generate Xcode Project & Compile Unsigned iOS Binary
         run: |
+          set -eo pipefail
           xcodegen generate 2>&1 | tee -a /tmp/ci-build.log
           plutil -lint Resources/Info.plist 2>&1 | tee -a /tmp/ci-build.log
           xcodebuild -list -project "${APP_NAME}.xcodeproj" 2>&1 | tee -a /tmp/ci-build.log
@@ -87,6 +88,7 @@ jobs:
 
       - name: Fakesign with TrollStore Entitlements (ldid) & Package .tipa / .ipa
         run: |
+          set -eo pipefail
           echo "=== DerivedData Products Tree ===" | tee -a /tmp/ci-build.log
           find "${GITHUB_WORKSPACE}/DerivedData/Build/Products" -maxdepth 4 2>&1 | tee -a /tmp/ci-build.log || true
           APP_BUNDLE="${GITHUB_WORKSPACE}/DerivedData/Build/Products/Release-iphoneos/${APP_NAME}.app"

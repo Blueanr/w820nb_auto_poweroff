@@ -105,7 +105,10 @@ struct DeviceScannerSheet: View {
                         }
 
                         HStack {
-                            Toggle("耳机开机自动重连 BLE", isOn: $ble.autoConnectEnabled)
+                            Toggle("耳机开机自动重连 BLE", isOn: Binding(
+                                get: { ble.autoConnectEnabled },
+                                set: { ble.autoConnectEnabled = $0 }
+                            ))
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundColor(AppTheme.textPrimary)
                                 .toggleStyle(SwitchToggleStyle(tint: AppTheme.cyanAccent))
